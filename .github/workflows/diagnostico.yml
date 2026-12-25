@@ -1,0 +1,45 @@
+name: Diagnostico de Fontes (Gerir PEC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: "Ignorar feriado/fim de semana para testar agora"
+        required: false
+        type: boolean
+        default: true
+      b3_url:
+        description: "URL opcional da B3 ou agregador (BGIH27/CCMH27)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  diagnosticar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Rodar diagnostico de fontes (somente leitura)
+        env:
+          FORCAR: ${{ inputs.forcar }}
+          B3_TEST_URL: ${{ inputs.b3_url }}
+        run: python scripts/diagnostico_fontes.py --saida diagnostico_relatorio.json
+
+      - name: Publicar relatorio JSON como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-fontes
+          path: diagnostico_relatorio.json
+          retention-days: 7
