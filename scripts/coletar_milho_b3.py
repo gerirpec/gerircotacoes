@@ -44,13 +44,29 @@ def main():
             ),
         )
         page = context.new_page()
-        page.goto(URL, wait_until="networkidle", timeout=60000)
+
+        # Bloqueia imagens, fontes e CSS para carregar muito mais rapido e evitar timeout
+        page.route(
+            "**/*.{png,jpg,jpeg,gif,webp,svg,woff,woff2,ttf,css}",
+            lambda route: route.abort(),
+        )
+
+        resp = page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+        print("HTTP status:", resp.status if resp else "sem resposta")
+
+        try:
+            page.wait_for_selector("table", timeout=15000)
+        except Exception:
+            pass
+
         texto = page.inner_text("body")
         browser.close()
 
     m_ref = re.search(r"Fechamento:\s*(\d{2}/\d{2})/(20\d{2})", texto, re.I)
     if not m_ref:
+        print("Trecho recebido da pagina (debug):", texto[:500])
         raise RuntimeError("Data de fechamento nao encontrada na pagina.")
+
     data_ref = m_ref.group(1)          # ex.: 29/12
     data_ref_full = f"{data_ref}/{m_ref.group(2)}"
 
@@ -81,7 +97,10 @@ def main():
         })
 
     if not itens:
+        print("Trecho recebido da pagina (debug):", texto[:500])
         raise RuntimeError(f"Nenhum contrato encontrado para ref {data_ref_full}.")
+
+    print(f"Encontrados {len(itens)} contratos para {data_ref_full}: {[i['serieId'] for i in itens]}")
 
     payload = json.dumps({"token": WEBHOOK_TOKEN, "itens": itens}).encode("utf-8")
     req = urllib.request.Request(
@@ -90,8 +109,8 @@ def main():
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        print("Status:", resp.status, resp.read().decode("utf-8"))
+    with urllib.request.urlopen(req, timeout=30) as resp_post:
+        print("Webhook status:", resp_post.status, resp_post.read().decode("utf-8"))
 
 if __name__ == "__main__":
     main()
